@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>Mis Gastos</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mis Gastos">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f4f6f5;
+    --card: #ffffff;
+    --text: #1a2421;
+    --muted: #64748b;
+    --accent: #0f766e;
+    --accent-soft: #ccfbf1;
+    --danger: #dc2626;
+    --border: #e2e8f0;
+    --shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101614;
+      --card: #1b2320;
+      --text: #e7efec;
+      --muted: #8ea39c;
+      --accent: #2dd4bf;
+      --accent-soft: #134e4a;
+      --danger: #f87171;
+      --border: #2c3a35;
+      --shadow: 0 1px 3px rgba(0,0,0,.4);
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: calc(14px + env(safe-area-inset-top)) 20px 18px;
+    border-radius: 0 0 22px 22px;
+  }
+  header h1 { font-size: 17px; font-weight: 600; opacity: .9; }
+  .total-mes { font-size: 38px; font-weight: 700; margin-top: 4px; letter-spacing: -1px; }
+  .sub { font-size: 13px; opacity: .85; margin-top: 2px; }
+  main { padding: 16px; max-width: 520px; margin: 0 auto; }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  h2 { font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 12px; }
+
+  /* Desglose por categoría */
+  .cat-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; }
+  .cat-row:last-child { margin-bottom: 0; }
+  .cat-emoji { font-size: 18px; width: 26px; text-align: center; }
+  .cat-name { flex: 0 0 90px; }
+  .cat-bar-wrap { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .cat-bar { height: 100%; background: var(--accent); border-radius: 4px; }
+  .cat-amount { flex: 0 0 auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* Lista de gastos */
+  .dia-titulo { font-size: 13px; font-weight: 600; color: var(--muted); margin: 18px 4px 8px; }
+  .gasto {
+    background: var(--card);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .gasto .emoji {
+    font-size: 20px;
+    background: var(--accent-soft);
+    width: 42px; height: 42px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .gasto .info { flex: 1; min-width: 0; }
+  .gasto .info .cat { font-weight: 600; font-size: 15px; }
+  .gasto .info .nota { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gasto .importe { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .vacio { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 15px; }
+
+  /* Botón flotante */
+  .fab {
+    position: fixed;
+    right: 20px;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    font-size: 30px;
+    line-height: 1;
+    box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    cursor: pointer;
+    z-index: 10;
+  }
+  .fab:active { transform: scale(.94); }
+
+  /* Navegación de mes */
+  .nav-mes { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 4px; }
+  .nav-mes button {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; width: 38px; height: 38px; font-size: 17px; cursor: pointer;
+  }
+  .nav-mes .mes-actual { font-weight: 600; font-size: 15px; }
+
+  /* Hoja modal */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.45);
+    display: none;
+    align-items: flex-end;
+    z-index: 20;
+  }
+  .overlay.abierto { display: flex; }
+  .hoja {
+    background: var(--card);
+    width: 100%;
+    border-radius: 22px 22px 0 0;
+    padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .hoja h3 { font-size: 18px; margin-bottom: 16px; }
+  .importe-input {
+    width: 100%;
+    font-size: 42px;
+    font-weight: 700;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    text-align: center;
+    outline: none;
+    margin-bottom: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .importe-input::placeholder { color: var(--border); }
+  .categorias {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 14px 0;
+  }
+  .cat-btn {
+    border: 1.5px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    border-radius: 12px;
+    padding: 10px 4px;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .cat-btn .e { font-size: 22px; }
+  .cat-btn.sel { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .campo { margin-bottom: 12px; }
+  .campo label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .campo input {
+    width: 100%;
+    padding: 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text);
+    font-size: 16px;
+    outline: none;
+  }
+  .campo input:focus { border-color: var(--accent); }
+  .botones { display: flex; gap: 10px; margin-top: 16px; }
+  .btn {
+    flex: 1;
+    padding: 15px;
+    border-radius: 14px;
+    border: none;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-primario { background: var(--accent); color: #fff; }
+  .btn-secundario { background: var(--border); color: var(--text); }
+  .btn-borrar { background: transparent; color: var(--danger); border: 1.5px solid var(--danger); flex: 0 0 auto; padding: 15px 18px; }
+  .acciones-extra { margin-top: 8px; text-align: center; }
+  .acciones-extra button {
+    background: none; border: none; color: var(--muted);
+    font-size: 13px; text-decoration: underline; cursor: pointer; padding: 8px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Gastos en efectivo</h1>
+  <div class="total-mes" id="totalMes">0,00 €</div>
+  <div class="sub" id="subMes"></div>
+</header>
+
+<main>
+  <div class="nav-mes">
+    <button id="mesAnterior" aria-label="Mes anterior">‹</button>
+    <span class="mes-actual" id="mesActual"></span>
+    <button id="mesSiguiente" aria-label="Mes siguiente">›</button>
+  </div>
+
+  <div class="card" id="cardCategorias" style="display:none">
+    <h2>Por categoría</h2>
+    <div id="desglose"></div>
+  </div>
+
+  <div id="lista"></div>
+
+  <div class="acciones-extra">
+    <button id="btnExportar">Exportar datos (CSV)</button>
+  </div>
+</main>
+
+<button class="fab" id="btnNuevo" aria-label="Añadir gasto">+</button>
+
+<div class="overlay" id="overlay">
+  <div class="hoja">
+    <h3 id="tituloHoja">Nuevo gasto</h3>
+    <input type="text" inputmode="decimal" class="importe-input" id="inpImporte" placeholder="0,00 €" autocomplete="off">
+    <div class="categorias" id="gridCategorias"></div>
+    <div class="campo">
+      <label for="inpNota">Nota (opcional)</label>
+      <input type="text" id="inpNota" placeholder="Ej.: pan y fruta" autocomplete="off">
+    </div>
+    <div class="campo">
+      <label for="inpFecha">Fecha</label>
+      <input type="date" id="inpFecha">
+    </div>
+    <div class="botones">
+      <button class="btn btn-borrar" id="btnBorrar" style="display:none">🗑</button>
+      <button class="btn btn-secundario" id="btnCancelar">Cancelar</button>
+      <button class="btn btn-primario" id="btnGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CATEGORIAS = [
+  { id: 'comida',     nombre: 'Comida',     emoji: '🛒' },
+  { id: 'bar',        nombre: 'Bar/Café',   emoji: '☕' },
+  { id: 'transporte', nombre: 'Transporte', emoji: '🚌' },
+  { id: 'ocio',       nombre: 'Ocio',       emoji: '🎬' },
+  { id: 'ropa',       nombre: 'Ropa',       emoji: '👕' },
+  { id: 'salud',      nombre: 'Salud',      emoji: '💊' },
+  { id: 'hogar',      nombre: 'Hogar',      emoji: '🏠' },
+  { id: 'otros',      nombre: 'Otros',      emoji: '📦' },
+];
+const catPorId = id => CATEGORIAS.find(c => c.id === id) || CATEGORIAS[CATEGORIAS.length - 1];
+
+const CLAVE = 'gastos-efectivo-v1';
+let gastos = [];
+try { gastos = JSON.parse(localStorage.getItem(CLAVE)) || []; } catch (e) { gastos = []; }
+const guardarDatos = () => localStorage.setItem(CLAVE, JSON.stringify(gastos));
+
+const hoy = new Date();
+let mesVista = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+let editandoId = null;
+let catSeleccionada = CATEGORIAS[0].id;
+
+const eur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+const fechaISO = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+function nombreDia(iso) {
+  const [a, m, d] = iso.split('-').map(Number);
+  const f = new Date(a, m - 1, d);
+  const hoyIso = fechaISO(new Date());
+  const ayer = new Date(); ayer.setDate(ayer.getDate() - 1);
+  if (iso === hoyIso) return 'Hoy';
+  if (iso === fechaISO(ayer)) return 'Ayer';
+  let s = f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function render() {
+  const a = mesVista.getFullYear(), m = mesVista.getMonth();
+  const delMes = gastos
+    .filter(g => { const [ga, gm] = g.fecha.split('-').map(Number); return ga === a && gm === m + 1; })
+    .sort((x, y) => y.fecha.localeCompare(x.fecha) || y.creado - x.creado);
+
+  const total = delMes.reduce((s, g) => s + g.importe, 0);
+  document.getElementById('totalMes').textContent = eur(total);
+  document.getElementById('subMes').textContent =
+    delMes.length === 0 ? 'Sin gastos este mes' : `${delMes.length} gasto${delMes.length === 1 ? '' : 's'} este mes`;
+
+  let nombreMes = mesVista.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  document.getElementById('mesActual').textContent = nombreMes.charAt(0).toUpperCase() + nombreMes.slice(1);
+
+  // Desglose por categoría
+  const porCat = {};
+  delMes.forEach(g => { porCat[g.categoria] = (porCat[g.categoria] || 0) + g.importe; });
+  const entradas = Object.entries(porCat).sort((x, y) => y[1] - x[1]);
+  const cardCat = document.getElementById('cardCategorias');
+  if (entradas.length === 0) {
+    cardCat.style.display = 'none';
+  } else {
+    cardCat.style.display = '';
+    const max = entradas[0][1];
+    document.getElementById('desglose').innerHTML = entradas.map(([id, imp]) => {
+      const c = catPorId(id);
+      return `<div class="cat-row">
+        <span class="cat-emoji">${c.emoji}</span>
+        <span class="cat-name">${c.nombre}</span>
+        <span class="cat-bar-wrap"><span class="cat-bar" style="width:${Math.round(imp / max * 100)}%"></span></span>
+        <span class="cat-amount">${eur(imp)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Lista por días
+  const lista = document.getElementById('lista');
+  if (delMes.length === 0) {
+    lista.innerHTML = '<div class="vacio">Todavía no hay gastos.<br>Pulsa <b>+</b> para añadir el primero.</div>';
+    return;
+  }
+  let html = '', diaActual = '';
+  delMes.forEach(g => {
+    if (g.fecha !== diaActual) {
+      diaActual = g.fecha;
+      html += `<div class="dia-titulo">${nombreDia(g.fecha)}</div>`;
+    }
+    const c = catPorId(g.categoria);
+    html += `<div class="gasto" data-id="${g.id}">
+      <div class="emoji">${c.emoji}</div>
+      <div class="info">
+        <div class="cat">${c.nombre}</div>
+        ${g.nota ? `<div class="nota">${g.nota.replace(/</g, '&lt;')}</div>` : ''}
+      </div>
+      <div class="importe">${eur(g.importe)}</div>
+    </div>`;
+  });
+  lista.innerHTML = html;
+}
+
+// --- Hoja modal ---
+const overlay = document.getElementById('overlay');
+const inpImporte = document.getElementById('inpImporte');
+const inpNota = document.getElementById('inpNota');
+const inpFecha = document.getElementById('inpFecha');
+
+function pintarCategorias() {
+  document.getElementById('gridCategorias').innerHTML = CATEGORIAS.map(c =>
+    `<button type="button" class="cat-btn${c.id === catSeleccionada ? ' sel' : ''}" data-cat="${c.id}">
+      <span class="e">${c.emoji}</span>${c.nombre}
+    </button>`).join('');
+}
+document.getElementById('gridCategorias').addEventListener('click', e => {
+  const b = e.target.closest('.cat-btn');
+  if (!b) return;
+  catSeleccionada = b.dataset.cat;
+  pintarCategorias();
+});
+
+function abrirHoja(gasto = null) {
+  editandoId = gasto ? gasto.id : null;
+  document.getElementById('tituloHoja').textContent = gasto ? 'Editar gasto' : 'Nuevo gasto';
+  document.getElementById('btnBorrar').style.display = gasto ? '' : 'none';
+  inpImporte.value = gasto ? String(gasto.importe).replace('.', ',') : '';
+  inpNota.value = gasto ? (gasto.nota || '') : '';
+  inpFecha.value = gasto ? gasto.fecha : fechaISO(new Date());
+  catSeleccionada = gasto ? gasto.categoria : CATEGORIAS[0].id;
+  pintarCategorias();
+  overlay.classList.add('abierto');
+  if (!gasto) setTimeout(() => inpImporte.focus(), 100);
+}
+function cerrarHoja() { overlay.classList.remove('abierto'); }
+
+document.getElementById('btnNuevo').addEventListener('click', () => abrirHoja());
+document.getElementById('btnCancelar').addEventListener('click', cerrarHoja);
+overlay.addEventListener('click', e => { if (e.target === overlay) cerrarHoja(); });
+
+document.getElementById('btnGuardar').addEventListener('click', () => {
+  const importe = parseFloat(inpImporte.value.replace(/\./g, '').replace(',', '.').replace(/[^\d.]/g, ''));
+  if (!importe || importe <= 0) { inpImporte.focus(); return; }
+  if (!inpFecha.value) { inpFecha.focus(); return; }
+  if (editandoId) {
+    const g = gastos.find(x => x.id === editandoId);
+    if (g) { g.importe = importe; g.categoria = catSeleccionada; g.nota = inpNota.value.trim(); g.fecha = inpFecha.value; }
+  } else {
+    gastos.push({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      importe, categoria: catSeleccionada,
+      nota: inpNota.value.trim(),
+      fecha: inpFecha.value,
+      creado: Date.now(),
+    });
+  }
+  guardarDatos();
+  cerrarHoja();
+  render();
+});
+
+document.getElementById('btnBorrar').addEventListener('click', () => {
+  if (!editandoId) return;
+  if (!confirm('¿Borrar este gasto?')) return;
+  gastos = gastos.filter(g => g.id !== editandoId);
+  guardarDatos();
+  cerrarHoja();
+  render();
+});
+
+document.getElementById('lista').addEventListener('click', e => {
+  const fila = e.target.closest('.gasto');
+  if (!fila) return;
+  const g = gastos.find(x => x.id === fila.dataset.id);
+  if (g) abrirHoja(g);
+});
+
+// --- Navegación de mes ---
+document.getElementById('mesAnterior').addEventListener('click', () => {
+  mesVista = new Date(mesVista.getFullYear(), mesVista.getMonth() - 1, 1); render();
+});
+document.getElementById('mesSiguiente').addEventListener('click', () => {
+  mesVista = new Date(mesVista.getFullYear(), mesVista.getMonth() + 1, 1); render();
+});
+
+// --- Exportar CSV ---
+document.getElementById('btnExportar').addEventListener('click', () => {
+  const filas = [['Fecha', 'Categoría', 'Importe', 'Nota']];
+  [...gastos].sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach(g => {
+    filas.push([g.fecha, catPorId(g.categoria).nombre, String(g.importe).replace('.', ','), g.nota || '']);
+  });
+  const csv = filas.map(f => f.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'gastos.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+render();
+
+// Service worker para funcionar sin conexión
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
